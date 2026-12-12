@@ -1,0 +1,326 @@
+/* Native vertical tabs for macOS Firefox 162. Save as chrome/userChrome.css.
+   For hover expansion, right-click the Firefox sidebar toggle, choose
+   Customize Sidebar, then enable Expand sidebar on hover. The toolbar
+   toggle still pins the sidebar open. Firefox handles motion and dismissal.
+   The preview uses 75 ms for sidebar.animation.expand-on-hover.delay-duration-ms
+   in about:config. Firefox controls this delay separately from CSS.
+   The toolbar follows the pinned sidebar. --rail-width is the fallback
+   for Firefox versions without CSS anchor sizing.
+   Remove the last section to keep your theme's colors. */
+@-moz-document url("chrome://browser/content/browser.xhtml") {
+  /* Firefox animates the expanded sidebar as a clipped view transition.
+     Fade just the titles as the first few letters come into view. */
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes rail-title-in {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    :root[sidebar-expand-on-hover]:active-view-transition-type(expand-on-hover):active-view-transition-type(expand)
+      #tabbrowser-tabs[orient="vertical"][expanded] .tabbrowser-tab:not([pinned]) .tab-label {
+      /* At the native 200ms duration, wait 30ms then fade for 100ms. */
+      animation: rail-title-in calc(var(--sidebar-expand-on-hover-duration) * .5)
+        cubic-bezier(.28, 0, .4, 1) calc(var(--sidebar-expand-on-hover-duration) * .15) both !important;
+    }
+  }
+
+  /* The vertical tab strip shares its sidebar with the tools and gear.
+     Keep the tab strip and remove the tools and their horizontal splitter. */
+  @media -moz-pref("sidebar.verticalTabs") {
+    #sidebar-tools-and-extensions-splitter,
+    .buttons-wrapper:has(> .tools-and-extensions) {
+      display: none !important;
+    }
+  }
+
+  :root:has(#sidebar-container:not([hidden]) #tabbrowser-tabs[orient="vertical"]) {
+    --rail-width: 240px;
+    /* Distance from a tab's right edge to the divider, including the scrollbar. */
+    --tab-end-gap: 11px;
+    --join-radius: 10px;
+    --join-line: var(--rail-rule);
+    --row-corner: 8px;
+    --field-corner: 9px;
+    --control-corner: 7px;
+    --rail-rule: color-mix(in srgb, currentColor 15%, transparent);
+
+    /* 30px tab face plus 1px above and below. */
+    & #tabbrowser-tabs {
+      --tab-min-height: 30px !important;
+      --tab-margin-block: 1px !important;
+      --tab-padding-block-start: 0px !important;
+      --tab-padding-block-end: 0px !important;
+      --tabstrip-min-height: calc(var(--tab-min-height) + 2 * var(--tab-margin-block)) !important;
+      --tab-border-radius: var(--row-corner) !important;
+      --tab-margin-inline-inner: 12px !important;
+      --tab-padding-inline: 20px !important;
+
+      & .tabbrowser-tab:not([pinned]) .tab-label {
+        font-size: max(12px, 1em) !important;
+      }
+      & .tab-background {
+        border-radius: var(--row-corner) !important;
+      }
+      /* Remove only the single selected tab's decorative gradient.
+         Leave keyboard focus, container markers and multiple selection intact. */
+      @media (forced-colors: none) and (prefers-contrast: no-preference) {
+        & .tab-background[selected]:not([multiselected]) {
+          background-image: none !important;
+          background-clip: border-box !important;
+          background-color: var(--tab-background-color-selected) !important;
+          box-shadow: none !important;
+        }
+      }
+      & .tabbrowser-tab:nth-child(1 of :not([hidden], [pinned])) {
+        --tab-padding-block-start: 6px !important;
+      }
+      /* Remove only the separator below New Tab. Keep its 1px of space
+         in the bottom inset so the button and tab list stay put. */
+      &::after {
+        border-bottom: none !important;
+        margin-block-end: 9px !important;
+      }
+    }
+
+    /* Keep the gutter stable so revealing a scrollbar never shifts a tab.
+       Leave high contrast at its native settings. */
+    @media (forced-colors: none) and (prefers-contrast: no-preference) {
+      & #sidebar-container:not(:hover) :is(#tabbrowser-arrowscrollbox, #pinned-tabs-container) {
+        --tab-vertical-scrollbar-color: transparent transparent !important;
+      }
+    }
+    /* Keep the highlight at the same right edge with and without overflow.
+       The close icon stays 16px inside the highlight. */
+    & #tabbrowser-tabs[expanded] #tabbrowser-arrowscrollbox {
+      --reserved-scrollbar: 0px;
+      & .tabbrowser-tab:not([pinned]) > .tab-stack {
+        --end-space: max(0px, var(--tab-end-gap) - var(--reserved-scrollbar));
+        & > .tab-background { margin-inline-end: var(--end-space) !important; }
+        & > .tab-content { padding-inline-end: calc(var(--end-space) + 9px) !important; }
+      }
+    }
+    /* A classic thin scrollbar already reserves 11px on macOS. */
+    @media (-moz-platform: macos) and (not (-moz-overlay-scrollbars)) {
+      & #tabbrowser-tabs[expanded] #tabbrowser-arrowscrollbox[overflowing] {
+        --reserved-scrollbar: 11px;
+      }
+    }
+
+    & #nav-bar {
+      --toolbarbutton-border-radius: var(--control-corner) !important;
+    }
+    & #nav-bar :is(#urlbar, #searchbar) {
+      --urlbar-border-radius: var(--field-corner) !important;
+      --urlbar-background-border-radius: var(--field-corner) !important;
+      --urlbarview-border-radius: var(--field-corner) !important;
+      --urlbar-inner-border-radius: 6px !important;
+    }
+
+    /* Match row centers on both sides of the native view transition.
+       Never turn a collapsed favicon into a close target in hover mode. */
+    & #sidebar-container:not([sidebar-launcher-expanded]) {
+      /* Hidden tools no longer provide the launcher's intrinsic width. */
+      min-width: 56px !important;
+    }
+    & #tabbrowser-tabs:not([expanded]) {
+      --tab-collapsed-background-width: 32px !important;
+      --tab-collapsed-width: 56px !important;
+      & .tabbrowser-tab:not([pinned]) .tab-content {
+        padding-inline: 20px !important;
+      }
+    }
+
+    &[sidebar-expand-on-hover] {
+      /* Don't flash a separate thumbnail card above the moving sidebar.
+         Firefox restores its normal previews when the sidebar is pinned. */
+      & #tab-preview-panel { display: none !important; }
+      & #tabbrowser-tabs:not([expanded]) .tab-close-button {
+        display: none !important;
+      }
+      & #sidebar-container[sidebar-launcher-expanded] {
+        border-inline-end-color: var(--join-line) !important;
+      }
+      & #nav-bar { min-height: 46px !important; }
+    }
+
+    /* Split the toolbar only when the left tab sidebar is pinned open. */
+    @media (min-width: 1000px) {
+      &[customtitlebar]:dir(ltr):not([inFullscreen], [customizing], [sidebar-positionend], [sidebar-expand-on-hover]):has(#tabbrowser-tabs[expanded]) {
+        --rail-header-height: 46px;
+
+        /* Preserve the frames around split views and independent panels. */
+        & #tabbrowser-tabbox:not([sidebar-panel-open]) #tabbrowser-tabpanels > :not(.split-view-panel) .browserContainer {
+          border-start-start-radius: 0 !important;
+          border-end-start-radius: 0 !important;
+          border-inline-start-color: var(--join-line) !important;
+          --content-scrollbar-inset-inline-start: 0 !important;
+        }
+
+        & #nav-bar:not([customizing]) {
+          --before-back: 143px;
+          min-height: var(--rail-header-height) !important;
+          & #nav-bar-customization-target > #back-button {
+            margin-inline-start: max(0px, var(--rail-width) - var(--before-back)) !important;
+          }
+          /* One button to the left of Back instead of two. */
+          & #nav-bar-customization-target > #sidebar-button:first-child + #back-button {
+            --before-back: 107px;
+          }
+          & #nav-bar-customization-target > toolbarspring:has(~ #urlbar-container):not(#vertical-spacer) {
+            flex: 0 0 4px !important;
+          }
+        }
+
+        @supports (margin-inline-start: anchor-size(--rail-anchor width)) and (width: 1cqw) {
+          & #sidebar-container { anchor-name: --rail-anchor; }
+
+          /* Anchor sizing requires an absolutely positioned navigation bar.
+             Reserve its row so bookmarks and page content stay below it. */
+          & #navigator-toolbox::before {
+            content: "";
+            height: var(--rail-header-height);
+            flex: none;
+            background-color: var(--rail, var(--toolbar-bgcolor));
+          }
+          & #navigator-toolbox::after {
+            content: "";
+            position: absolute;
+            pointer-events: none;
+            top: calc(var(--rail-header-height) - 1px);
+            left: 12px;
+            height: 1px;
+            width: calc(anchor-size(--rail-anchor width, var(--rail-width)) - 24px);
+            background: var(--rail-rule);
+          }
+          & #nav-bar:not([customizing]) {
+            position: absolute !important;
+            inset-inline: 0;
+            top: 0;
+            height: var(--rail-header-height);
+            margin-inline-start: anchor-size(--rail-anchor width, var(--rail-width)) !important;
+            background-image: none !important;
+            background-color: var(--panel, var(--toolbar-bgcolor)) !important;
+            border-start-start-radius: var(--join-radius);
+            border-inline-start: 1px solid var(--join-line) !important;
+            container-type: inline-size;
+
+            /* The viewport minus the toolbar gives the live sidebar width.
+               Leave the window controls at the left and inset Back by 8px. */
+            & > .titlebar-buttonbox-container {
+              margin-inline-start: calc(100cqw - 100vw) !important;
+            }
+            & #back-button {
+              --rail-width: calc(100vw - 100cqw + 8px);
+            }
+          }
+        }
+
+        /* Fixed-width fallback for builds without CSS anchor sizing. */
+        @supports not ((margin-inline-start: anchor-size(--rail-anchor width)) and (width: 1cqw)) {
+          & #nav-bar:not([customizing]) {
+            --page-bar: light-dark(rgb(255 255 255 / 45%), rgb(255 255 255 / 6%));
+            background-image:
+              linear-gradient(var(--rail-rule), var(--rail-rule)),
+              radial-gradient(circle at right bottom,
+                var(--page-bar) calc(var(--join-radius) - 1.25px),
+                var(--join-line) calc(var(--join-radius) - .75px) calc(var(--join-radius) - .25px),
+                transparent calc(var(--join-radius) + .25px)),
+              linear-gradient(to right, var(--join-line) 1px, var(--page-bar) 1px),
+              linear-gradient(var(--page-bar), var(--page-bar)) !important;
+            background-position:
+              12px bottom, var(--rail-width) 0,
+              var(--rail-width) var(--join-radius),
+              calc(var(--rail-width) + var(--join-radius)) 0 !important;
+            background-size:
+              calc(var(--rail-width) - 24px) 1px,
+              var(--join-radius) var(--join-radius),
+              var(--join-radius) 100%, 100% 100% !important;
+            background-repeat: no-repeat !important;
+          }
+        }
+      }
+    }
+  }
+}
+
+/* Optional light palette. Dark, private and high-contrast windows retain
+   Firefox's colors. The address bar's focus and warning states stay native. */
+@-moz-document url("chrome://browser/content/browser.xhtml") {
+  /* The closing view is frozen. Fade the title area of that snapshot
+     against the rail, keeping the 16px icons fully visible. */
+  @media (prefers-reduced-motion: no-preference) and (prefers-color-scheme: light) and (forced-colors: none) and (prefers-contrast: no-preference) {
+    /* Only apply this mask when we know the background and icon position.
+       One layer holds the icons steady. The other fades the rest away. */
+    @keyframes rail-title-out {
+      from { mask-position: left, 0% 0; }
+      to { mask-position: left, 100% 0; }
+    }
+    :root[sidebar-expand-on-hover]:dir(ltr):not([privatebrowsingmode], [customizing], [sidebar-positionend]):active-view-transition-type(expand-on-hover):active-view-transition-type(collapse):has(#tabbrowser-tabs[orient="vertical"]) {
+      &::view-transition-image-pair(sidebar-launcher) {
+        background-color: var(--rail);
+      }
+      &::view-transition-old(sidebar-launcher) {
+        mask-image: linear-gradient(to right, black 36px, transparent 44px),
+                    linear-gradient(to right, black 25%, transparent 75%);
+        mask-size: 100% 100%, 400% 100%;
+        mask-repeat: no-repeat;
+        animation: rail-title-out calc(var(--sidebar-expand-on-hover-duration) * .5) linear both !important;
+      }
+    }
+  }
+
+  @media (prefers-color-scheme: light) and (forced-colors: none) and (prefers-contrast: no-preference) {
+    :root:not([privatebrowsingmode], [customizing]):has(#sidebar-container:not([hidden]) #tabbrowser-tabs[orient="vertical"]) {
+      --rail: #eaeaec;
+      --panel: #f8f8fa;
+      --field: #e4e4e7;
+      --over: #d6d6dc;
+      --label: #515159;
+      --ink: #212126;
+      --icons: #52525a;
+      --rail-rule: #cfcfd4;
+      --join-line: color-mix(in srgb, var(--rail) 89%, var(--ink));
+      & #tabbrowser-tabbox {
+        --chrome-content-separator-color: color-mix(in srgb, var(--panel) 84%, var(--label)) !important;
+      }
+      & #sidebar-container {
+        background: var(--rail) !important;
+        color: var(--label) !important;
+        --toolbarbutton-icon-fill: var(--icons) !important;
+      }
+      & #tabbrowser-tabs {
+        --tab-background-color-selected: var(--panel) !important;
+        --tab-background-color-hover: var(--over) !important;
+        --tab-text-color: var(--label) !important;
+        --tab-text-color-selected: var(--ink) !important;
+        --tab-text-color-hover: var(--ink) !important;
+        & .tabbrowser-tab:not([pending], [selected], [multiselected]) :is(.tab-label-container, .tab-icon-image) {
+          opacity: 1 !important;
+        }
+        --tabstrip-inner-border: 1px solid var(--rail-rule) !important;
+        --tab-vertical-scrollbar-color: color-mix(in srgb, var(--label) 46%, transparent) transparent !important;
+      }
+      & #nav-bar {
+        background-color: var(--rail) !important;
+        --page-bar: var(--panel) !important;
+        --toolbarbutton-icon-fill: var(--icons) !important;
+        --toolbarbutton-background-color-hover: var(--over) !important;
+        --toolbarbutton-background-color-active: var(--over) !important;
+        color: var(--ink) !important;
+      }
+      &[sidebar-expand-on-hover] #nav-bar {
+        background-color: var(--panel) !important;
+      }
+      & #sidebar-button:is([checked], [expanded]) > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack) {
+        background-color: var(--over) !important;
+      }
+      & #urlbar:not([focused], [open], [popover-open], [usertyping]) {
+        --toolbar-field-text-color: var(--ink) !important;
+      }
+      & #urlbar:not([focused], [open], [popover-open], [usertyping]) > .urlbar-background {
+        background: var(--field) !important;
+        border-color: transparent !important;
+      }
+    }
+  }
+}
