@@ -24,6 +24,54 @@
     }
   }
 
+  /* With hover expansion enabled, clicking the toolbar button resets the
+     pinned width before Firefox captures its closing view transition.
+     Animate that change directly and leave pointer exits to Firefox. */
+  @media (prefers-reduced-motion: no-preference) and -moz-pref("sidebar.animation.enabled") and -moz-pref("sidebar.visibility", "expand-on-hover") {
+    :root:has(#sidebar-container:not([hidden]) #tabbrowser-tabs[orient="vertical"]) {
+      --rail-close: 195ms cubic-bezier(.32, 0, .18, 1);
+
+      /* Resolve Firefox's intrinsic five-pin width to a length so the first
+         close also interpolates. A user-resized inline width takes priority. */
+      &:not([sidebar-expand-on-hover]) #sidebar-container[sidebar-launcher-expanded] {
+        width: var(--sidebar-expanded-launcher-width,
+          calc(5 * var(--tab-pinned-min-width-expanded) + 2 * var(--tab-container-margin-inline-pinned-expanded) + 1px));
+      }
+
+      /* Firefox measures the sidebar during the first frame. Reserve only
+         the final icon column when the hover drawer opens again. */
+      & #browser { --sidebar-launcher-collapsed-width: var(--rail-collapsed) !important; }
+
+      &[sidebar-expand-on-hover]:not(:active-view-transition-type(expand-on-hover)) {
+        & #sidebar-container:not([sidebar-launcher-expanded]) {
+          width: var(--rail-collapsed) !important;
+          transition: width var(--rail-close) !important;
+        }
+        & #nav-bar #back-button {
+          transition: margin-inline-start var(--rail-close) !important;
+        }
+        & #tabbrowser-tabs:not([expanded]) .tabbrowser-tab:not([pinned]) {
+          & .tab-background { width: auto !important; }
+          & .tab-label-container {
+            display: flex !important;
+            margin-inline-start: 7.5px !important;
+            visibility: hidden !important;
+            opacity: 0 !important;
+            transition: opacity 95ms ease-out, visibility 0s 95ms !important;
+          }
+        }
+
+        /* Skip only the redundant snapshot animation after unpinning. */
+        &:active-view-transition:not(:active-view-transition-type(launcher-enter, launcher-exit, panel-open, panel-close, panel-switch)) {
+          &::view-transition-group(sidebar-launcher),
+          &::view-transition-group(tabbrowser-tabbox) {
+            animation-duration: 0s !important;
+          }
+        }
+      }
+    }
+  }
+
   /* The vertical tab strip shares its sidebar with the tools and gear.
      Keep the tab strip and remove the tools and their horizontal splitter. */
   @media -moz-pref("sidebar.verticalTabs") {
@@ -35,6 +83,7 @@
 
   :root:has(#sidebar-container:not([hidden]) #tabbrowser-tabs[orient="vertical"]) {
     --rail-width: 240px;
+    --rail-collapsed: 56px;
     /* Distance from a tab's right edge to the divider, including the scrollbar. */
     --tab-end-gap: 11px;
     --join-radius: 10px;
@@ -116,15 +165,26 @@
       --urlbar-inner-border-radius: 6px !important;
     }
 
+    /* Inset the engine button inside the 9px field. Outer padding keeps
+       the native click target and centers the icon within the focus ring. */
+    & #nav-bar #urlbar .searchmode-switcher {
+      --button-border-radius: calc(var(--field-corner) - 4px) !important;
+      --button-outer-padding-block: 1px !important;
+      --button-outer-padding-inline-start: 1px !important;
+      --button-outer-padding-inline-end: 2px !important;
+      --button-padding: 0 5px !important;
+      --space-small: 4px !important;
+    }
+
     /* Match row centers on both sides of the native view transition.
        Never turn a collapsed favicon into a close target in hover mode. */
     & #sidebar-container:not([sidebar-launcher-expanded]) {
       /* Hidden tools no longer provide the launcher's intrinsic width. */
-      min-width: 56px !important;
+      min-width: var(--rail-collapsed) !important;
     }
     & #tabbrowser-tabs:not([expanded]) {
       --tab-collapsed-background-width: 32px !important;
-      --tab-collapsed-width: 56px !important;
+      --tab-collapsed-width: var(--rail-collapsed) !important;
       & .tabbrowser-tab:not([pinned]) .tab-content {
         padding-inline: 20px !important;
       }
